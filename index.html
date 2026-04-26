@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>데카르트의 파리 잡기 - Speed Edition</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --secondary-color: #f39c12;
+            --bg-color: #f4f7f6;
+            --panel-bg: #ffffff;
+            --border-color: #d1d8e0;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header {
+            position: relative;
+            width: 100%;
+            max-width: 850px;
+            text-align: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid var(--primary-color);
+        }
+
+        h1 { color: #2c3e50; margin: 5px 0; font-size: 26px; }
+        .watermark {
+            position: absolute; right: 5px; bottom: -5px;
+            font-size: 11px; color: #aaa; font-style: italic;
+        }
+
+        .controls {
+            display: flex; gap: 10px; margin-bottom: 15px;
+            background: var(--panel-bg); padding: 12px 20px;
+            border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        select, button, input {
+            padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-color);
+            font-size: 14px; outline: none;
+        }
+
+        button {
+            background-color: var(--primary-color); color: white; border: none;
+            cursor: pointer; font-weight: bold; transition: 0.2s;
+        }
+        button:hover { background-color: #357abd; transform: translateY(-1px); }
+
+        .game-container {
+            display: flex; gap: 20px; max-width: 900px; width: 100%;
+            justify-content: center; flex-wrap: wrap;
+        }
+
+        /* 캔버스 영역 */
+        .canvas-wrapper { position: relative; }
+        canvas {
+            background-color: #fff; border: 3px solid #34495e;
+            border-radius: 10px; box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        /* 정보 패널 */
+        .status-panel {
+            width: 280px; display: flex; flex-direction: column; gap: 12px;
+        }
+
+        .info-card {
+            background: var(--panel-bg); padding: 15px; border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .timer-container {
+            width: 100%; height: 10px; background: #eee;
+            border-radius: 5px; margin-top: 8px; overflow: hidden;
+        }
+        #timerBar {
+            width: 100%; height: 100%; background: linear-gradient(to right, #2ecc71, #e74c3c);
+            transition: width 0.1s linear;
+        }
+
+        .stat-line {
+            display: flex; justify-content: space-between; margin-bottom: 5px;
+            font-size: 16px; font-weight: bold;
+        }
+        .stat-value { color: var(--primary-color); }
+        .score-value { color: var(--secondary-color); font-size: 20px; }
+
+        .input-area {
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .coord-inputs { display: flex; align-items: center; justify-content: space-between; }
+        .coord-inputs input { width: 60px; text-align: center; font-size: 18px; }
+
+        .btn-fire { background-color: #e74c3c; padding: 12px; font-size: 16px; }
+        .btn-fire:hover { background-color: #c0392b; }
+        .btn-undo { background-color: #95a5a6; font-size: 13px; }
+
+        /* 기록 리스트 */
+        .history-section {
+            width: 100%; max-width: 850px; margin-top: 20px;
+            background: #fff; padding: 15px; border-radius: 10px;
+        }
+        .history-list {
+            max-height: 120px; overflow-y: auto; border: 1px solid #eee; padding: 10px;
+        }
+        .history-item {
+            font-size: 14px; padding: 5px 0; border-bottom: 1px solid #f1f1f1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>데카르트의 파리 잡기 (Speed Hunter) Made by 준쌤 </h1>
+        <div class="watermark">Made by 준영쌤</div>
+    </div>
+
+    <div class="controls">
+        <select id="rangeSelect">
+            <option value="0,10">1사분면 (0~10)</option>
+            <option value="-5,5">전 사분면 (-5~5)</option>
+            <option value="-10,10">전 사분면 (-10~10)</option>
+        </select>
+        <select id="modeSelect">
+            <option value="practice">연습 모드 (격자 O)</option>
+            <option value="challenge">도전 모드 (격자 X)</option>
+        </select>
+        <button onclick="startNewGame()">새 게임 시작</button>
+    </div>
+
+    <div class="game-container">
+        <div class="canvas-wrapper">
+            <canvas id="gameCanvas" width="480" height="480"></canvas>
+        </div>
+
+        <div class="status-panel">
+            <div class="info-card">
+                <div class="stat-line"><span>점수</span> <span id="score" class="score-value">0</span></div>
+                <div class="stat-line"><span>남은 파리</span> <span id="fliesLeft" class="stat-value">5</span></div>
+                <div class="stat-line" style="font-size:13px; margin-top:10px;">남은 시간</div>
+                <div class="timer-container"><div id="timerBar"></div></div>
+            </div>
+
+            <div class="info-card input-area">
+                <div class="coord-inputs">
+                    <span>x =</span> <input type="number" id="inputX" autocomplete="off">
+                    <span>y =</span> <input type="number" id="inputY" autocomplete="off">
+                </div>
+                <button class="btn-fire" onclick="fire()">발사! 🎯</button>
+                <div class="stat-line" style="font-size:13px; margin-top:5px;">
+                    <span>정답률: <span id="accuracy">0</span>%</span>
+                    <button class="btn-undo" onclick="undo()">오답 지우기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="history-section">
+        <strong>📜 게임 기록</strong>
+        <div class="history-list" id="historyList">
+            <div class="history-item" style="color:#999">기록이 없습니다.</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let currentMin = 0, currentMax = 10, currentMode = 'practice';
+        let targetX = 0, targetY = 0;
+        let fliesCaught = 0, shotsFired = 0, totalScore = 0;
+        let misses = [];
+        let gameActive = false;
+        
+        // 타이머 관련
+        let timeLeft = 100;
+        let timerInterval;
+        const TIME_LIMIT = 15;
+
+        const padding = 40;
+        const size = canvas.width;
+
+        // 좌표 변환 함수
+        function getCanvasPos(val) {
+            const scale = (size - 2 * padding) / (currentMax - currentMin);
+            return padding + (val - currentMin) * scale;
+        }
+
+        function getCanvasY(val) {
+            const scale = (size - 2 * padding) / (currentMax - currentMin);
+            return size - (padding + (val - currentMin) * scale);
+        }
+
+        // 파리(Bug) 모양 그리기 함수
+        function drawBug(cx, cy) {
+            ctx.save();
+            
+            // 날개 (반투명한 하늘색)
+            ctx.fillStyle = "rgba(173, 216, 230, 0.8)";
+            ctx.strokeStyle = "rgba(100, 150, 200, 0.5)";
+            ctx.lineWidth = 1;
+
+            // 왼쪽 날개
+            ctx.beginPath();
+            ctx.ellipse(cx - 8, cy - 6, 6, 12, -Math.PI/4, 0, Math.PI*2);
+            ctx.fill(); ctx.stroke();
+
+            // 오른쪽 날개
+            ctx.beginPath();
+            ctx.ellipse(cx + 8, cy - 6, 6, 12, Math.PI/4, 0, Math.PI*2);
+            ctx.fill(); ctx.stroke();
+
+            // 몸통 (검은빛의 둥근 타원)
+            ctx.fillStyle = "#2c3e50";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 7, 10, 0, 0, Math.PI*2);
+            ctx.fill();
+
+            // 눈 (빨간색)
+            ctx.fillStyle = "#e74c3c";
+            ctx.beginPath();
+            ctx.arc(cx - 3, cy - 6, 2.5, 0, Math.PI*2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx + 3, cy - 6, 2.5, 0, Math.PI*2);
+            ctx.fill();
+
+            // 다리
+            ctx.strokeStyle = "#2c3e50";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(cx - 6, cy); ctx.lineTo(cx - 12, cy + 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx + 6, cy); ctx.lineTo(cx + 12, cy + 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx - 5, cy + 5); ctx.lineTo(cx - 10, cy + 10); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx + 5, cy + 5); ctx.lineTo(cx + 10, cy + 10); ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, size, size);
+            
+            // 배경
+            ctx.fillStyle = (currentMode === 'practice') ? '#f0fff4' : '#ffffff';
+            ctx.fillRect(0,0, size, size);
+
+            // 격자선
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = (currentMode === 'practice') ? '#d5eadd' : '#f0f0f0';
+            for(let i=currentMin; i<=currentMax; i++) {
+                ctx.beginPath(); ctx.moveTo(getCanvasPos(i), getCanvasPos(currentMin)); ctx.lineTo(getCanvasPos(i), getCanvasPos(currentMax)); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(getCanvasPos(currentMin), getCanvasY(i)); ctx.lineTo(getCanvasPos(currentMax), getCanvasY(i)); ctx.stroke();
+            }
+
+            // 축
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = (currentMode === 'practice') ? '#3498db' : '#2c3e50';
+            
+            // x축
+            let zeroY = getCanvasY(0);
+            if(currentMin <= 0 && currentMax >= 0) {
+                ctx.beginPath(); ctx.moveTo(padding, zeroY); ctx.lineTo(size-padding, zeroY); ctx.stroke();
+            } else if(currentMin === 0) {
+                let bottomY = getCanvasY(currentMin);
+                ctx.beginPath(); ctx.moveTo(padding, bottomY); ctx.lineTo(size-padding, bottomY); ctx.stroke();
+            }
+
+            // y축
+            let zeroX = getCanvasPos(0);
+            if(currentMin <= 0 && currentMax >= 0) {
+                ctx.beginPath(); ctx.moveTo(zeroX, padding); ctx.lineTo(zeroX, size-padding); ctx.stroke();
+            } else if(currentMin === 0) {
+                let leftX = getCanvasPos(currentMin);
+                ctx.beginPath(); ctx.moveTo(leftX, padding); ctx.lineTo(leftX, size-padding); ctx.stroke();
+            }
+
+            // 눈금 숫자
+            ctx.fillStyle = "#555";
+            ctx.font = "11px Arial";
+            ctx.textAlign = "center";
+            for(let i=currentMin; i<=currentMax; i++) {
+                if(i===0 && currentMin <= 0 && currentMax >= 0) {
+                    ctx.textAlign = "right";
+                    ctx.fillText('0', zeroX - 5, zeroY + 12);
+                    ctx.textAlign = "center";
+                    continue;
+                }
+                if(currentMin <= 0 && currentMax >= 0) {
+                    ctx.fillText(i, getCanvasPos(i), zeroY + 15);
+                    ctx.textAlign = "right";
+                    ctx.fillText(i, zeroX - 8, getCanvasY(i) + 4);
+                    ctx.textAlign = "center";
+                } else if(currentMin === 0) {
+                    ctx.fillText(i, getCanvasPos(i), getCanvasY(0) + 15);
+                    ctx.textAlign = "right";
+                    ctx.fillText(i, getCanvasPos(0) - 8, getCanvasY(i) + 4);
+                    ctx.textAlign = "center";
+                }
+            }
+
+            // 오답 표시 (X)
+            ctx.strokeStyle = "#e74c3c";
+            ctx.lineWidth = 2;
+            misses.forEach(m => {
+                const mx = getCanvasPos(m.x), my = getCanvasY(m.y);
+                ctx.beginPath(); ctx.moveTo(mx-6, my-6); ctx.lineTo(mx+6, my+6); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(mx+6, my-6); ctx.lineTo(mx-6, my+6); ctx.stroke();
+            });
+
+            // 파리 그리기 호출
+            if(gameActive) {
+                drawBug(getCanvasPos(targetX), getCanvasY(targetY));
+            }
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 100;
+            const step = 100 / (TIME_LIMIT * 10); 
+            
+            timerInterval = setInterval(() => {
+                timeLeft -= step;
+                document.getElementById('timerBar').style.width = timeLeft + "%";
+                
+                if(timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeOut();
+                }
+            }, 100);
+        }
+
+        function handleTimeOut() {
+            shotsFired++;
+            updateUI();
+            totalScore = Math.max(0, totalScore - 20);
+            draw(); // 타이머 초과 시 배경 깜빡임 등 효과를 줄 수 있습니다.
+            
+            ctx.fillStyle = "rgba(231, 76, 60, 0.2)";
+            ctx.fillRect(0,0, size, size);
+            
+            setTimeout(() => {
+                alert("시간 초과! 파리가 도망갔습니다. (점수 -20)");
+                spawnFly();
+            }, 50);
+        }
+
+        function spawnFly() {
+            let newX, newY;
+            do {
+                newX = Math.floor(Math.random() * (currentMax - currentMin + 1)) + currentMin;
+                newY = Math.floor(Math.random() * (currentMax - currentMin + 1)) + currentMin;
+            } while (newX === targetX && newY === targetY);
+            
+            targetX = newX; targetY = newY;
+            draw();
+            startTimer();
+        }
+
+        function updateUI() {
+            document.getElementById('fliesLeft').innerText = 5 - fliesCaught;
+            document.getElementById('score').innerText = totalScore;
+            let acc = shotsFired === 0 ? 0 : Math.round((fliesCaught / shotsFired) * 100);
+            document.getElementById('accuracy').innerText = acc;
+        }
+
+        function startNewGame() {
+            if(gameActive && shotsFired > 0) recordHistory();
+            
+            // 버그 수정됨: 배열의 각각의 값을 할당
+            const rangeParts = document.getElementById('rangeSelect').value.split(',');
+            currentMin = parseInt(rangeParts[0]);
+            currentMax = parseInt(rangeParts[1]);
+            currentMode = document.getElementById('modeSelect').value;
+
+            fliesCaught = 0; shotsFired = 0; totalScore = 0; misses = [];
+            gameActive = true;
+            updateUI();
+            
+            document.getElementById('inputX').value = "";
+            document.getElementById('inputY').value = "";
+            document.getElementById('inputX').focus();
+            
+            spawnFly();
+        }
+
+        function fire() {
+            if(!gameActive) return;
+            const ix = document.getElementById('inputX').value;
+            const iy = document.getElementById('inputY').value;
+            if(ix === "" || iy === "") return;
+
+            const gx = parseInt(ix), gy = parseInt(iy);
+            shotsFired++;
+
+            if(gx === targetX && gy === targetY) {
+                clearInterval(timerInterval);
+                const bonus = Math.round(timeLeft * 2); 
+                const gain = 100 + bonus;
+                totalScore += gain;
+                fliesCaught++;
+                
+                ctx.fillStyle = "rgba(46, 204, 113, 0.3)";
+                ctx.fillRect(0,0, size, size);
+
+                if(fliesCaught >= 5) {
+                    updateUI();
+                    setTimeout(() => {
+                        alert(`게임 종료! 최종 점수: ${totalScore}\n정답률: ${Math.round((fliesCaught / shotsFired) * 100)}%`);
+                        recordHistory();
+                        gameActive = false;
+                        draw();
+                    }, 50);
+                } else {
+                    updateUI();
+                    setTimeout(spawnFly, 200);
+                }
+            } else {
+                totalScore = Math.max(0, totalScore - 10);
+                misses.push({x: gx, y: gy});
+                updateUI();
+                draw();
+            }
+            document.getElementById('inputX').value = "";
+            document.getElementById('inputY').value = "";
+            document.getElementById('inputX').focus();
+        }
+
+        function undo() {
+            if(misses.length > 0) {
+                misses.pop();
+                shotsFired = Math.max(0, shotsFired - 1);
+                updateUI();
+                draw();
+            }
+        }
+
+        function recordHistory() {
+            const list = document.getElementById('historyList');
+            if(list.innerHTML.includes("기록이 없습니다")) list.innerHTML = "";
+            
+            const rangeSelect = document.getElementById('rangeSelect');
+            const rangeText = rangeSelect.options[rangeSelect.selectedIndex].text;
+            const modeText = (currentMode === 'practice' ? '연습' : '도전');
+            const acc = Math.round((fliesCaught / shotsFired) * 100);
+            
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            item.innerHTML = `<strong>[${rangeText}, ${modeText}]</strong> 점수: ${totalScore} (정답률: ${acc}%)`;
+            list.prepend(item);
+        }
+
+        document.getElementById('inputX').addEventListener('keyup', (e) => { if(e.key === 'Enter') document.getElementById('inputY').focus(); });
+        document.getElementById('inputY').addEventListener('keyup', (e) => { if(e.key === 'Enter') fire(); });
+
+        // 초기 시작
+        startNewGame();
+    </script>
+</body>
+</html>
